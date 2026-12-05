@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import {
+  injectedConnectArgs,
   READER_GLOBAL,
   READER_NOT_HTML,
   readReaderBundle,
@@ -29,6 +30,7 @@ describe('zeroInstallScript — the reader a page with no SDK is given', () => {
       lease: true,
       token: 'tok',
       url: OPTS.url,
+      injected: true,
     });
   });
 
@@ -112,6 +114,7 @@ describe('zeroInstallScript — the reader a page with no SDK is given', () => {
         lease: true,
         token: 'tok',
         url: OPTS.url,
+        injected: true,
       });
     }
   });
@@ -293,5 +296,34 @@ describe('the single-file build — one copy for the reader and for webpack 4', 
     runInNewContext(readReaderBundle() ?? '', { module: mod });
     expect(mod.exports['__esModule']).toBe(true);
     expect(typeof mod.exports['reticle']).toBe('object');
+  });
+});
+
+/**
+ * #2647. The reader marks its session `injected` so a verdict does not tell the agent to edit a site
+ * it does not own. The mark is true only for a page that the reader gave its SDK. A page that ships
+ * its own SDK gets the daemon's address only: marking it would hide advice that its owner can use.
+ */
+describe('zeroInstallScript — who put the SDK in the page', () => {
+  it('marks the connect call `injected` when the reader installed the SDK', () => {
+    expect(run({})['__connectedWith']).toMatchObject({ injected: true });
+  });
+
+  it('does not mark the connect call when the page already had its own SDK', () => {
+    const page: Record<string, unknown> = {
+      __reticleInstance: {
+        connect(a: unknown) {
+          page['__connectedWith'] = a;
+        },
+        own: true,
+      },
+    };
+    run(page);
+    expect(page['__connectedWith']).toBeDefined();
+    expect(page['__connectedWith']).not.toHaveProperty('injected');
+  });
+
+  it('keeps `injected` out of the options that re-point an SDK the page already ships', () => {
+    expect(injectedConnectArgs(OPTS)).not.toHaveProperty('injected');
   });
 });

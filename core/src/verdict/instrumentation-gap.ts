@@ -157,6 +157,35 @@ const GAP_FIX: Readonly<Record<InstrumentationGapKind, string>> = {
     'save it again with intent: "<which user does what, and what should become true>" — prose, in your own words — or set intentId to an intent already in the ledger',
 };
 
+/**
+ * The gap kinds whose remedy is a change to the source of the app.
+ *
+ * On a site that the agent does not own (a zero-install lease), the agent cannot make that change.
+ * `gapsForAgent` leaves these kinds out of what the agent reads (#2647). A kind that the agent can
+ * close with a tool call (`UNDECLARED_CHANGE`, `INTENT_UNDISCHARGED`, `NO_FLOW_INTENT`) never goes
+ * on this list.
+ */
+export const APP_SOURCE_GAP_KINDS: readonly InstrumentationGapKind[] = [
+  InstrumentationGapKind.NO_STORE_REGISTERED,
+];
+
+/**
+ * The gaps the agent reads. Every gap, except the ones that ask for an edit to the app source when
+ * the agent cannot make that edit.
+ *
+ * Use it on what is shown, and never on what is recorded. The ledger keeps the full list, so
+ * `reticle_coverage` still says that verification is not finished: the gap is real, and only its
+ * advice has no reader.
+ */
+export function gapsForAgent(
+  gaps: readonly InstrumentationGap[],
+  facts: { appSourceUnavailable?: boolean | undefined },
+): InstrumentationGap[] {
+  return true === facts.appSourceUnavailable
+    ? gaps.filter((gap) => !APP_SOURCE_GAP_KINDS.includes(gap.kind))
+    : [...gaps];
+}
+
 /** The one-line remedy for a gap kind. */
 export function fixForGap(kind: InstrumentationGapKind): string {
   return GAP_FIX[kind];
@@ -199,7 +228,9 @@ export function dedupeGaps(gaps: readonly InstrumentationGap[]): Instrumentation
   const out: InstrumentationGap[] = [];
   for (const gap of gaps) {
     const key = `${gap.kind} ${gap.missing}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     out.push(gap);
   }

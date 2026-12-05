@@ -1,0 +1,3 @@
+### Fixed
+
+- **`@reticlehq/server` — a verdict on a zero-install lease told the agent to edit a site that it does not own.** Reticle supplies its own reader on that site, and the agent cannot add a store to it. Each verdict still said "import { registerStore } …", two times: in `instrumentationGaps` and in `honesty.coverage.note`. The reader now marks its session `instrumentation: "injected"`, and the answer leaves out the `registerStore` advice. Reticle still records the gap, so `reticle_coverage` still says `unproven`. The coverage note says one time that app state cannot be read on this site, and `coverage.partial` stays `true`. A page that has its own SDK keeps the advice. Part of [#2647](https://github.com/reticlehq/reticle/issues/2647).

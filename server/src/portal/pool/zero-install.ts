@@ -162,7 +162,11 @@ const ZOD_JITLESS = `(${ZOD_CONFIG} ??= {}).jitless ??= true;`;
  */
 export function zeroInstallScript(bundle: string, opts: InjectedConnect): string {
   const args = JSON.stringify(injectedConnectArgs(opts));
-  return `(() => {\n${TOP_FRAME_ONLY}\n${NOT_HTML_GUARD}\nif (!globalThis.__reticleInstance) {\n${EARLY_KEEP}\n${ZOD_JITLESS}\n${bundle}\n${EXPOSE_SDK}\n}\n${CONNECT_WHEN_DOM_READY(args)}\n})();`;
+  // Mark the session `injected` only when this script gives the page its SDK (#2647). A page that
+  // ships its own SDK keeps its own mark. The choice is made BEFORE the install, which creates the
+  // singleton that the page's own SDK would also have.
+  const marked = JSON.stringify({ ...injectedConnectArgs(opts), injected: true });
+  return `(() => {\n${TOP_FRAME_ONLY}\n${NOT_HTML_GUARD}\nconst readerInstalls = !globalThis.__reticleInstance;\nif (readerInstalls) {\n${EARLY_KEEP}\n${ZOD_JITLESS}\n${bundle}\n${EXPOSE_SDK}\n}\n${CONNECT_WHEN_DOM_READY(`readerInstalls ? ${marked} : ${args}`)}\n})();`;
 }
 
 /** The page is not an HTML document, so the lease did not give it the zero-install reader. */

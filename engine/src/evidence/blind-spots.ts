@@ -129,6 +129,19 @@ const RATE_LIMITED_ELSEWHERE = (n: number): string =>
   `${String(n)} event${1 === n ? '' : 's'} dropped by the bridge rate cap earlier in this session, none in this window, so this result's capture is complete`;
 
 /**
+ * What the coverage note says in place of the `registerStore` advice, on a site whose source the
+ * agent cannot change (#2647). The advice is for an app that the agent can edit.
+ */
+export const APP_STATE_UNREADABLE =
+  'this site has no Reticle SDK of its own, so app state cannot be read — an empty stateDiffs here means unwatched, not unchanged';
+
+/** What the caller knows about the app that changes how a blind spot is worded. */
+interface CoverageOptions {
+  /** The agent cannot change the source of the app. See `APP_STATE_UNREADABLE`. */
+  appSourceUnavailable?: boolean | undefined;
+}
+
+/**
  * Compose the coverage statement. `full` (no note) when nothing was unobserved.
  *
  * `windowSpots`, when given, are the same spots counted over the judged window only. An impeaching
@@ -139,6 +152,7 @@ const RATE_LIMITED_ELSEWHERE = (n: number): string =>
 export function buildCoverageStatement(
   spots: readonly BlindSpot[],
   windowSpots?: readonly BlindSpot[],
+  options?: CoverageOptions,
 ): CoverageStatement {
   const present = spots.filter((s) => s.count > 0);
   if (0 === present.length) {
@@ -152,8 +166,14 @@ export function buildCoverageStatement(
   // daemon can report one, and `LABEL[kind](count)` threw a TypeError on the verdict path when it
   // did — turning "there is something I could not see" into a crashed assert, which is worse than
   // either the caveat or the silence. Unknown kinds degrade to their own name.
-  const known = (s: BlindSpot): string =>
-    'function' === typeof LABEL[s.kind] ? LABEL[s.kind](s.count) : `${s.kind} (${String(s.count)})`;
+  const known = (s: BlindSpot): string => {
+    if (BlindSpotKind.UNWATCHED_STATE === s.kind && true === options?.appSourceUnavailable) {
+      return APP_STATE_UNREADABLE;
+    }
+    return 'function' === typeof LABEL[s.kind]
+      ? LABEL[s.kind](s.count)
+      : `${s.kind} (${String(s.count)})`;
+  };
   const label = (s: BlindSpot): string => {
     if (windowSpots === undefined || !impeachesCapture(s.kind)) {
       return known(s);

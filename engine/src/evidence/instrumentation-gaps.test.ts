@@ -326,3 +326,15 @@ describe('a subject with no SDK in it', () => {
     expect(without).toEqual(kinds({ changeUndeclared: true }));
   });
 });
+
+/**
+ * #2647. `gapsForAction` returns every gap, on any site. The ledger records that list, so the gap
+ * stays as evidence that state cannot be read. `gapsForAgent` (in core) leaves out the advice.
+ */
+describe('gapsForAction on a site whose source the agent cannot change', () => {
+  it('still reports the store gap', () => {
+    expect(kinds({ stateUnwatched: true, stateAsked: true, hasCapabilities: false })).toContain(
+      InstrumentationGapKind.NO_STORE_REGISTERED,
+    );
+  });
+});

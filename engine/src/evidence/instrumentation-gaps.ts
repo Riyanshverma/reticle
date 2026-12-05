@@ -117,14 +117,17 @@ export function gapsForAction(facts: ActionInstrumentationFacts): Instrumentatio
   // simply has no source mapping at all.
   if (sdk && !facts.pass && facts.source === undefined) {
     const off = true === facts.sourceMappingDisabled;
+    let missing = 'the control that was driven carries no source mapping';
+    if (off) {
+      missing =
+        'source mapping is turned off for this build, so no element carries data-reticle-source';
+    } else if (facts.ref === undefined) {
+      missing = 'nothing this verdict located carries a source mapping';
+    }
     gaps.push(
       instrumentationGap(
         off ? InstrumentationGapKind.SOURCE_MAPPING_OFF : InstrumentationGapKind.NO_SOURCE_MAPPING,
-        off
-          ? 'source mapping is turned off for this build, so no element carries data-reticle-source'
-          : facts.ref === undefined
-            ? 'nothing this verdict located carries a source mapping'
-            : 'the control that was driven carries no source mapping',
+        missing,
         'this verdict can name the control but not the file and line that render it, so finding the code is a separate search',
         { ...(facts.ref === undefined ? {} : { ref: facts.ref }) },
       ),

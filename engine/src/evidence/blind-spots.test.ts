@@ -7,6 +7,7 @@ import {
   type ReticleEvent,
 } from '@reticlehq/core';
 import {
+  APP_STATE_UNREADABLE,
   BlindSpotKind,
   buildCoverageStatement,
   blindSpotsFromEvents,
@@ -338,5 +339,35 @@ describe('failingClauseReadsLostChannel', () => {
       ],
     };
     expect(failingClauseReadsLostChannel(pred, [])).toBe(false);
+  });
+});
+
+/**
+ * #2647. On a site that the agent does not own, the note must not tell the agent to edit the app.
+ * The coverage stays partial: nothing watches state there.
+ */
+describe('buildCoverageStatement on a site whose source the agent cannot change', () => {
+  const unwatched = [{ kind: BlindSpotKind.UNWATCHED_STATE, count: 1 }];
+
+  it('stays partial and says that state cannot be read, with no advice to edit the app', () => {
+    const statement = buildCoverageStatement(unwatched, undefined, { appSourceUnavailable: true });
+    expect(statement.coverage).toBe('partial');
+    expect(statement.spots).toEqual(unwatched);
+    expect(statement.note).toContain(APP_STATE_UNREADABLE);
+    expect(statement.note).not.toContain('registerStore');
+  });
+
+  it('keeps the advice when the agent can change the app', () => {
+    expect(buildCoverageStatement(unwatched).note).toContain('registerStore');
+    expect(
+      buildCoverageStatement(unwatched, undefined, { appSourceUnavailable: false }).note,
+    ).toContain('registerStore');
+  });
+
+  it('does not change the label of any other blind spot', () => {
+    const other = [{ kind: BlindSpotKind.UNOBSERVED_IPC, count: 1 }];
+    expect(buildCoverageStatement(other, undefined, { appSourceUnavailable: true })).toEqual(
+      buildCoverageStatement(other),
+    );
   });
 });

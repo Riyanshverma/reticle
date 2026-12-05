@@ -2,12 +2,13 @@ import { z } from 'zod';
 import { sessionRoot } from '@/memory/project/session-root.js';
 import { projectForRoot } from '@/memory/project/project-for-root.js';
 import { coverageRegressed, observabilityOf } from '@reticlehq/engine/evidence/observability.js';
-import { ReticleCommand, SnapshotMode } from '@reticlehq/core';
+import { ReticleCommand, SnapshotMode, gapsForAgent } from '@reticlehq/core';
 import { ReticleTool } from '@reticlehq/core';
 import type { ToolDef, ToolDeps } from './tool-kit.js';
 import { asString } from '@reticlehq/core';
 import { exercisedCount } from './gaps/coverage-identity.js';
 import { commandOrThrow, sessionIdShape } from './tool-kit.js';
+import { sdkView } from '@/portal/session/recorded-gaps.js';
 import { foldAppCoverage } from '@/features/exhaust/app-coverage.js';
 
 /**
@@ -43,9 +44,13 @@ export function parseControls(tree: string): Control[] {
   const seen = new Set<string>();
   for (const line of tree.split('\n')) {
     const match = LINE_WITH_REF.exec(line);
-    if (null === match) continue;
+    if (null === match) {
+      continue;
+    }
     const [, label, ref] = match;
-    if (label === undefined || ref === undefined || seen.has(ref)) continue;
+    if (label === undefined || ref === undefined || seen.has(ref)) {
+      continue;
+    }
     seen.add(ref);
     controls.push({ ref, label });
   }
@@ -101,7 +106,7 @@ export function buildCoverageTools(): ToolDef[] {
           .boolean()
           .optional()
           .describe(
-            'True when verification is NOT finished for a reason driving more controls cannot fix — instrumentationGaps is non-empty. Present only when true, so its absence is not a claim.',
+            'True when verification is NOT finished for a reason driving more controls cannot fix — the app has a gap it cannot answer. On a site you cannot edit, that gap is not listed in instrumentationGaps. Present only when true, so its absence is not a claim.',
           ),
         observability: z
           .object({ driven: z.number(), observable: z.number(), percent: z.number().optional() })
@@ -142,6 +147,7 @@ export function buildCoverageTools(): ToolDef[] {
         const gaps = session.gaps?.open() ?? [];
         // The number, and the floor under it, together. A coverage figure that can only ever be
         // reported and never contradicted is one an agent learns to satisfy rather than to earn.
+        const shownGaps = gapsForAgent(gaps, sdkView(session).facts);
         const observability = observabilityOf(session.actedRefs(), gaps);
         const project = projectForRoot(deps, sessionRoot(deps, sessionId));
         const best = await project.bestObservability();
@@ -154,7 +160,10 @@ export function buildCoverageTools(): ToolDef[] {
           exercised,
           untouched,
           ...(droveGone > 0 ? { alsoDroveGone: droveGone } : {}),
-          ...(gaps.length > 0 ? { instrumentationGaps: gaps, unproven: true } : {}),
+          // Unproven comes from the full ledger. Only the list the agent reads drops the advice that
+          // asks for an edit to an app the agent cannot change (#2647).
+          ...(shownGaps.length > 0 ? { instrumentationGaps: shownGaps } : {}),
+          ...(gaps.length > 0 ? { unproven: true } : {}),
           observability,
           ...(regressed === undefined ? {} : { observabilityRegressed: regressed }),
           ...(true === args['app']

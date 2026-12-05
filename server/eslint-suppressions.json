@@ -2406,11 +2406,6 @@
       "count": 2
     }
   },
-  "src/portal/session/recorded-gaps.ts": {
-    "curly": {
-      "count": 20
-    }
-  },
   "src/portal/session/second-project-first-call.test.ts": {
     "curly": {
       "count": 4
@@ -2925,11 +2920,6 @@
     }
   },
   "src/surface/tools/contract-tools.ts": {
-    "curly": {
-      "count": 2
-    }
-  },
-  "src/surface/tools/coverage-tools.ts": {
     "curly": {
       "count": 2
     }

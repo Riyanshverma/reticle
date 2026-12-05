@@ -17,7 +17,7 @@ import {
   Verified,
   checkIntent,
 } from '@reticlehq/core';
-import { ContradictionSchema, ReticleTool } from '@reticlehq/core';
+import { ContradictionSchema, ReticleTool, gapsForAgent } from '@reticlehq/core';
 import {
   countSchema,
   cursorSchema,
@@ -74,7 +74,7 @@ import {
 import { assertVerdict, withPendingNavigation } from './assert/assert-verdict.js';
 import { followLostObservation } from './act/act-observation.js';
 import { engineBlindSpotsOutput, withGapNovelty } from './gap-novelty.js';
-import { engineBlindSpotsField } from '@/portal/session/recorded-gaps.js';
+import { engineBlindSpotsField, sdkView } from '@/portal/session/recorded-gaps.js';
 import { assertionSource } from './assert/assert-source.js';
 import { isChangeUndeclared } from '@reticlehq/engine/evidence/undeclared-change.js';
 import { openSessionIntents } from '@/memory/intent/open-intents.js';
@@ -674,6 +674,8 @@ export const OBSERVE_TOOLS: ToolDef[] = [
       if (Verified.YES === decision['verified'] && args['since'] === undefined) {
         captureAssertion(deps.recordings, predicate, session.id);
       }
+      // What the agent reads. The assert path has recorded the full list in the ledger (#2647).
+      const shownGaps = gapsForAgent(gaps, sdkView(session).facts);
       return withControl(session, {
         ...decision,
         ...annotateStarvedFailure(session, verdict),
@@ -685,7 +687,9 @@ export const OBSERVE_TOOLS: ToolDef[] = [
         // directory reach (and a 22nd mutual pair) that `directory-reach.test.ts` rightly refused.
         // The filter belongs where the response is assembled anyway — telemetry above keeps the
         // full text. See gap-novelty.ts.
-        ...(gaps.length > 0 ? { instrumentationGaps: withGapNovelty(session.id, gaps) } : {}),
+        ...(shownGaps.length > 0
+          ? { instrumentationGaps: withGapNovelty(session.id, shownGaps) }
+          : {}),
         ...engineBlindSpotsField(session.id, predicate, args['intent'], declared),
         ...advice,
         ...coverage,

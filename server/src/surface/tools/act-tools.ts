@@ -30,7 +30,7 @@ import {
   checkIntent,
 } from '@reticlehq/core';
 import { leanActResult, mutatedWithin } from './act/act-view.js';
-import { ReticleTool } from '@reticlehq/core';
+import { ReticleTool, gapsForAgent } from '@reticlehq/core';
 import { buildReactionReport, summarizeReaction } from '@reticlehq/engine/question/reaction.js';
 import { parsePredicate } from '@reticlehq/engine/question/predicate/predicate-parse.js';
 import { bodyClauseRefusal } from '@reticlehq/engine/evidence/body-capture-remedy.js';
@@ -653,7 +653,7 @@ export const ACT_TOOLS: ToolDef[] = [
         const spots = [...blindSpotsFromState(session.blindSpots(), session.runtime), ...canvas];
         // The window's own counts, so sampling before it is not described as this window's (#1414).
         const windowSpots = blindSpotsFromState(session.blindSpots(since), session.runtime);
-        const coverage = buildCoverageStatement(spots, windowSpots);
+        const coverage = buildCoverageStatement(spots, windowSpots, sdkView(session).facts);
         const absenceBlindSpot = absenceBlindSpotNote(until, spots, windowEvents, verdict.evidence);
         // A green resting on hidden matches says the node exists, not that it shows (#1408).
         const hiddenMatch = hiddenMatchNote(until, verdict.evidence);
@@ -912,6 +912,7 @@ export const ACT_TOOLS: ToolDef[] = [
         // rather than with everything that was ever missing. An empty list closes a gap, which is
         // why it is noted rather than skipped.
         noteSessionGaps(session, gaps);
+        const shownGaps = gapsForAgent(gaps, sdkView(session).facts);
         return withControl(session, {
           ...decision,
           // WHAT was already true, not only that something was (4.1) — see act/already-true.ts.
@@ -940,11 +941,11 @@ export const ACT_TOOLS: ToolDef[] = [
            * same week.
            */
           // Remedy once per session, facts every time: see gap-novelty.ts for the measurement.
-          ...(gaps.length > 0 || intentGap !== undefined
+          ...(shownGaps.length > 0 || intentGap !== undefined
             ? {
                 instrumentationGaps: withGapNovelty(
                   session.id,
-                  intentGap === undefined ? gaps : [...gaps, intentGap],
+                  intentGap === undefined ? shownGaps : [...shownGaps, intentGap],
                 ),
               }
             : {}),

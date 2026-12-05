@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CoverageCapability, CoverageMarker, LINK_APP_GAPS_MAX } from '@reticlehq/core';
+import {
+  CoverageCapability,
+  CoverageMarker,
+  HelloInstrumentation,
+  LINK_APP_GAPS_MAX,
+} from '@reticlehq/core';
 import {
   announcedChannels,
   engineBlindSpotsField,
@@ -274,5 +279,29 @@ describe('a session with no SDK', () => {
     expect(
       sdkView({ id: 'other-program', hasCapabilities: false, runtime: 'web' }).signals,
     ).toEqual({});
+  });
+});
+
+/**
+ * #2647. The reader that a zero-install lease supplies marks its HELLO `injected`. A session that
+ * says so is one whose app source the agent cannot change. Any other session, and one that says
+ * `installed`, is not.
+ */
+describe('a session that the zero-install reader opened', () => {
+  const base = { id: 'zi-1', hasCapabilities: false };
+
+  it('says that the app source is unavailable', () => {
+    expect(
+      sdkView({ ...base, instrumentation: HelloInstrumentation.INJECTED }).facts
+        .appSourceUnavailable,
+    ).toBe(true);
+  });
+
+  it('does not say it for a session that installed the SDK, or that said nothing', () => {
+    expect(sdkView(base).facts.appSourceUnavailable).toBeUndefined();
+    expect(
+      sdkView({ ...base, instrumentation: HelloInstrumentation.INSTALLED }).facts
+        .appSourceUnavailable,
+    ).toBeUndefined();
   });
 });

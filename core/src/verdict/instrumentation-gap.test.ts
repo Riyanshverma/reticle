@@ -3,6 +3,7 @@ import {
   InstrumentationGapKind,
   dedupeGaps,
   fixForGap,
+  gapsForAgent,
   instrumentationGap,
 } from './instrumentation-gap.js';
 
@@ -107,5 +108,36 @@ describe('instrumentation gaps', () => {
 
   it('is empty in, empty out', () => {
     expect(dedupeGaps([])).toEqual([]);
+  });
+});
+
+/**
+ * #2647. On a site that the agent does not own, the agent cannot add a store. The list it reads
+ * leaves out that advice. Every other gap stays, and so does the full list for a site it can edit.
+ */
+describe('gapsForAgent', () => {
+  const gap = (kind: InstrumentationGapKind) => instrumentationGap(kind, `${kind} missing`, 'cost');
+  const all = [
+    gap(InstrumentationGapKind.NO_STORE_REGISTERED),
+    gap(InstrumentationGapKind.NO_SIGNAL_ON_MUTATION),
+    gap(InstrumentationGapKind.UNDECLARED_CHANGE),
+  ];
+
+  it('leaves out the gaps that ask for an edit to the app, when the agent cannot make one', () => {
+    const shown = gapsForAgent(all, { appSourceUnavailable: true });
+    expect(shown.map((g) => g.kind)).toEqual([
+      InstrumentationGapKind.NO_SIGNAL_ON_MUTATION,
+      InstrumentationGapKind.UNDECLARED_CHANGE,
+    ]);
+  });
+
+  it('keeps every gap when the agent can edit the app, or when nothing is said', () => {
+    expect(gapsForAgent(all, {})).toEqual(all);
+    expect(gapsForAgent(all, { appSourceUnavailable: false })).toEqual(all);
+  });
+
+  it('does not change the list that it is given', () => {
+    gapsForAgent(all, { appSourceUnavailable: true });
+    expect(all).toHaveLength(3);
   });
 });
